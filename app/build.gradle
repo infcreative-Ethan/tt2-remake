@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'org.tt2hd.app'
+    compileSdk 35
+    ndkVersion "28.0.13004108"
+    defaultConfig {
+        applicationId 'org.tt2hd.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 5
+        versionName '0.1.4-dev'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    sourceSets { main { java.srcDir '../embedded/java' } }
+    externalNativeBuild { cmake { path '../embedded/CMakeLists.txt'; version '3.22.1' } }
+    packaging { jniLibs { useLegacyPackaging true; keepDebugSymbols += ['**/libfceumm.so'] } }
+    buildTypes { release { minifyEnabled false } }
+}
+
+// Do not produce a placeholder APK with no emulator.
+tasks.named('preBuild').configure {
+    doFirst {
+        File core = file('src/main/jniLibs/arm64-v8a/libfceumm.so')
+        if (!core.isFile() || core.length() < 64) {
+            throw new GradleException('Missing real arm64-v8a libfceumm.so; see BUILD.md')
+        }
+        byte[] h = new byte[64]
+        core.withInputStream { stream ->
+            new DataInputStream(stream).readFully(h)
+        }
+        if (h[0] != 127 || h[1] != 69 || h[2] != 76 || h[3] != 70 ||
+            h[4] != 2 || h[5] != 1 || h[16] != 3 || h[17] != 0 ||
+            (h[18] & 255) != 183 || h[19] != 0) {
+            throw new GradleException('Core must be an AArch64 ELF shared library')
+        }
+    }
+}

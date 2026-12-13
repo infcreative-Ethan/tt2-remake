@@ -1,0 +1,52 @@
+name: Build TT2 gameplay Android
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-android.yml'
+      - 'app/**'
+      - 'embedded/**'
+      - '*.gradle'
+      - '*.py'
+      - '*.sh'
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: FCEUmm upstream commit or ref (commit recommended)
+        required: true
+        default: master
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android tools
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.0.13004108' 'cmake;3.22.1'
+      - name: Compile real FCEUmm from upstream source
+        env:
+          CORE_REF: ${{ inputs.core_ref || 'master' }}
+        run: bash build_core_from_source.sh "$CORE_REF"
+      - name: Compile and validate APK
+        run: |
+          python3 build_game.py
+          cp app/build/outputs/apk/debug/app-debug.apk dist/tt2-gameplay-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/tt2-gameplay-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 dist/tt2-gameplay-debug.apk
+          python3 verify_elf_pages.py dist/tt2-gameplay-debug.apk
+          (cd dist && sha256sum tt2-gameplay-debug.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tt2-gameplay-android
+          path: dist/
+          if-no-files-found: error
