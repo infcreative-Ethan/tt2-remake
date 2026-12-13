@@ -58,3 +58,11 @@ JNIEXPORT void JNICALL J(nativeWriteSram)(JNIEnv *e,jclass cl,jbyteArray a){
  int rc=tt2_sram_write(p,(size_t)(*e)->GetArrayLength(e,a));
  (*e)->ReleaseByteArrayElements(e,a,p,JNI_ABORT);if(rc)error(e,tt2_error());
 }
+
+#include "frame_packet.h"
+JNIEXPORT jboolean JNICALL J(nativeHdAvailable)(JNIEnv *e,jclass cl){(void)e;(void)cl;return tt2_hd_available()?JNI_TRUE:JNI_FALSE;}
+JNIEXPORT jbyteArray JNICALL J(nativeHdSnapshot)(JNIEnv *e,jclass cl){
+ (void)cl;uint8_t *p=malloc(TT2_PACKET_SIZE);if(!p){error(e,"Out of memory");return NULL;}
+ size_t n=tt2_hd_snapshot(p,TT2_PACKET_SIZE);if(!n){free(p);return NULL;}
+ jbyteArray a=(*e)->NewByteArray(e,(jsize)n);if(a)(*e)->SetByteArrayRegion(e,a,0,(jsize)n,(const jbyte*)p);free(p);return a;
+}

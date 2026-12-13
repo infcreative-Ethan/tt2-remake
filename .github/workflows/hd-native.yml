@@ -1,0 +1,47 @@
+name: Build HD native libraries
+on:
+  push:
+    branches: [hd-native-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          accept-android-sdk-licenses: true
+      - name: Install Android tools
+        run: |
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.0.13004108'
+      - name: Compile pinned HD FCEUmm and JNI bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash build_core_from_source.sh fb919fb6fa881aaa6279b765d480220579e5c606
+          mkdir -p dist/native
+          cp app/src/main/jniLibs/arm64-v8a/libfceumm.so dist/native/
+          TOOL="$ANDROID_HOME/ndk/28.0.13004108/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$TOOL/aarch64-linux-android26-clang" -std=c99 -Wall -Wextra -Werror -O2 -fPIC -shared embedded/core_host.c embedded/core_jni.c embedded/frame_packet.c embedded/hd_capture.c -Wl,-z,max-page-size=16384 -ldl -lm -o dist/native/libtt2_embedded.so
+          "$TOOL/llvm-nm" -D dist/native/libfceumm.so | grep retro_tt2_screen_indices
+          "$TOOL/llvm-nm" -D dist/native/libtt2_embedded.so | grep Java_org_tt2hd_embedded_EmbeddedCore_nativeHdSnapshot
+          python3 - <<'PY'
+          from verify_elf_pages import check
+          from pathlib import Path
+          for p in Path('dist/native').glob('*.so'):
+              print(p,check(p.read_bytes()))
+          PY
+      - name: Collect native outputs and packaging toolchain
+        run: |
+          cp "$ANDROID_HOME/platforms/android-35/android.jar" dist/
+          tar -czf dist/android-build-tools-linux.tar.gz -C "$ANDROID_HOME/build-tools" 35.0.0
+          (cd dist && sha256sum native/*.so android.jar android-build-tools-linux.tar.gz > NATIVE_SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tt2-hd-native-packaging
+          path: dist/
+          if-no-files-found: error

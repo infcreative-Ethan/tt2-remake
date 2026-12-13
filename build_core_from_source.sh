@@ -11,6 +11,7 @@ trap 'rm -rf "$WORK"' EXIT
 git clone --no-checkout https://github.com/libretro/libretro-fceumm.git "$WORK/core"
 git -C "$WORK/core" checkout --detach "$REF"
 git -C "$WORK/core" submodule update --init --recursive
+python3 "$ROOT/patch_core_hd.py" "$WORK/core"
 SHA="$(git -C "$WORK/core" rev-parse HEAD)"
 [[ -f "$WORK/core/jni/Android.mk" ]] || { echo "Upstream Android.mk missing" >&2; exit 1; }
 (

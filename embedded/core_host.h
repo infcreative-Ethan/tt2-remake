@@ -18,6 +18,8 @@ int tt2_load(const void *data,size_t size);
 size_t tt2_sram_size(void);
 int tt2_sram_read(void *out,size_t size);
 int tt2_sram_write(const void *data,size_t size);
+int tt2_hd_available(void);
+size_t tt2_hd_snapshot(uint8_t *out,size_t cap);
 void tt2_close(void);
 const char *tt2_error(void);
 #endif
